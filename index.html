@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>LoanSight — Explainable Loan Approval</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --ink: #0d0d0d; --paper: #f7f4ef; --cream: #efe9de;
+  --gold: #c9a84c; --gold-lt: #f5edda;
+  --green: #1e6e4a; --green-lt: #d0f0e0;
+  --red: #8b2020; --red-lt: #fde8e8;
+  --muted: #7a7060; --border: #d5cfc4;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'DM Sans', sans-serif; background: var(--paper); color: var(--ink); }
+
+/* ── Header ── */
+header {
+  background: var(--ink); color: var(--paper);
+  padding: 16px 36px; display: flex; align-items: center; gap: 12px;
+  border-bottom: 3px solid var(--gold); position: sticky; top: 0; z-index: 100;
+}
+.logo { font-size: 1.6rem; font-weight: 700; color: var(--gold); }
+.tagline { font-size: 0.72rem; color: #a09880; letter-spacing: 1.5px; text-transform: uppercase; }
+.hdr-right { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+.hdr-status { display: flex; align-items: center; gap: 6px; font-size: 0.68rem; color: #a09880; }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: #555; transition: background 0.3s; }
+.status-dot.online  { background: #4ade80; box-shadow: 0 0 6px #4ade8088; }
+.status-dot.offline { background: #f87171; }
+.hdr-badge {
+  background: var(--gold); color: var(--ink);
+  font-size: 0.65rem; font-weight: 700; letter-spacing: 1px;
+  text-transform: uppercase; padding: 4px 10px; border-radius: 2px;
+}
+
+/* ── Layout ── */
+.layout { display: grid; grid-template-columns: 370px 1fr; min-height: calc(100vh - 59px); }
+
+/* ── Sidebar ── */
+.sidebar {
+  background: var(--cream); border-right: 1px solid var(--border);
+  padding: 24px 22px; overflow-y: auto;
+}
+.sidebar h2 { font-size: 1rem; font-weight: 700; margin-bottom: 18px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.field { margin-bottom: 13px; }
+.field label { display: block; font-size: 0.68rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+.field input, .field select {
+  width: 100%; padding: 9px 12px; border: 1.5px solid var(--border);
+  border-radius: 4px; background: var(--paper); font-family: 'DM Mono', monospace;
+  font-size: 0.88rem; color: var(--ink); outline: none; transition: border-color 0.15s;
+}
+.field input:focus, .field select:focus { border-color: var(--gold); }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sec-label {
+  font-size: 0.62rem; font-weight: 800; letter-spacing: 2px; text-transform: uppercase;
+  color: var(--gold); margin: 16px 0 10px; display: flex; align-items: center; gap: 8px;
+}
+.sec-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+/* Presets */
+.presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+.preset-btn {
+  padding: 6px 8px; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.5px;
+  text-transform: uppercase; border: 1.5px solid var(--border); border-radius: 3px;
+  background: var(--paper); color: var(--muted); cursor: pointer; transition: all 0.15s;
+}
+.preset-btn:hover { border-color: var(--gold); color: var(--ink); background: var(--gold-lt); }
+
+/* Submit button */
+.btn-submit {
+  width: 100%; margin-top: 18px; padding: 13px;
+  background: var(--ink); color: var(--gold);
+  font-family: 'DM Sans', sans-serif; font-size: 0.88rem; font-weight: 700;
+  letter-spacing: 1px; text-transform: uppercase; border: none;
+  border-radius: 4px; cursor: pointer; transition: all 0.15s;
+}
+.btn-submit:hover:not(:disabled) { background: #222; }
+.btn-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+.spinner {
+  display: inline-block; width: 13px; height: 13px;
+  border: 2px solid rgba(201,168,76,0.3); border-top-color: var(--gold);
+  border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: middle; margin-right: 6px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── What-If Slider ── */
+.wi-box {
+  margin-top: 4px; padding: 14px; background: var(--paper);
+  border: 1.5px solid var(--border); border-radius: 5px;
+}
+.wi-box .wi-title {
+  font-size: 0.68rem; font-weight: 700; letter-spacing: 1px;
+  text-transform: uppercase; color: var(--muted); margin-bottom: 10px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.wi-box .wi-title span { color: var(--ink); font-family: 'DM Mono', monospace; font-size: 0.85rem; }
+.wi-slider {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 6px; border-radius: 3px; outline: none;
+  background: linear-gradient(to right, var(--red) 0%, #e8c84a 50%, var(--green) 100%);
+  cursor: pointer; margin-bottom: 10px;
+}
+.wi-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: var(--ink); border: 3px solid var(--gold); cursor: pointer;
+}
+.wi-slider::-moz-range-thumb {
+  width: 18px; height: 18px; border-radius: 50%;
+  background: var(--ink); border: 3px solid var(--gold); cursor: pointer;
+}
+.wi-result {
+  padding: 8px 10px; border-radius: 4px; font-size: 0.75rem;
+  font-family: 'DM Mono', monospace; background: var(--cream);
+  border: 1px solid var(--border); color: var(--muted);
+  min-height: 34px; display: flex; align-items: center;
+  transition: background 0.3s, color 0.3s;
+}
+.wi-result.approved { background: var(--green-lt); color: var(--green); border-color: #8fd4b0; }
+.wi-result.denied   { background: var(--red-lt);   color: var(--red);   border-color: #f0a0a0; }
+
+/* ── Main panel ── */
+.main { padding: 28px 32px; overflow-y: auto; }
+
+/* Verdict */
+.verdict {
+  border-radius: 6px; padding: 22px 28px; margin-bottom: 20px;
+  display: flex; align-items: center; gap: 24px;
+  border: 1px solid transparent; animation: fadeUp 0.4s ease both;
+}
+.verdict.approved { background: var(--green-lt); border-color: #8fd4b0; }
+.verdict.denied   { background: var(--red-lt);   border-color: #f0a0a0; }
+.v-icon { font-size: 2.8rem; }
+.v-label { font-size: 1.9rem; font-weight: 700; }
+.verdict.approved .v-label { color: var(--green); }
+.verdict.denied   .v-label { color: var(--red); }
+.v-sub { font-size: 0.78rem; color: var(--muted); margin-top: 3px; }
+.prob-wrap { flex: 1; }
+.prob-label {
+  font-size: 0.68rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 5px; display: flex; justify-content: space-between;
+}
+.prob-track { height: 9px; background: rgba(0,0,0,0.08); border-radius: 5px; overflow: hidden; }
+.prob-fill { height: 100%; border-radius: 5px; transition: width 0.8s ease; }
+.approved .prob-fill { background: var(--green); }
+.denied   .prob-fill { background: var(--red); }
+
+/* Counterfactual panel */
+.cf-panel {
+  border-radius: 5px; padding: 14px 18px; margin-bottom: 20px;
+  border: 1px solid transparent; font-size: 0.8rem; line-height: 1.7;
+  animation: fadeUp 0.35s ease both;
+}
+.cf-panel.success { background: var(--green-lt); border-color: #8fd4b0; color: var(--green); }
+.cf-panel.failure { background: var(--red-lt);   border-color: #f0a0a0; color: var(--red); }
+.cf-panel.already { background: var(--gold-lt);  border-color: #e0c97a; color: #7a5c10; }
+.cf-panel strong { font-weight: 700; }
+.cf-steps { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 7px; }
+.cf-chip {
+  padding: 3px 10px; border-radius: 3px; font-size: 0.7rem;
+  font-family: 'DM Mono', monospace; font-weight: 500;
+  background: rgba(0,0,0,0.07); color: inherit;
+}
+
+/* Export row */
+.export-row { display: flex; gap: 8px; margin-bottom: 18px; justify-content: flex-end; flex-wrap: wrap; }
+.btn-export {
+  padding: 7px 14px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.8px;
+  text-transform: uppercase; border: 1.5px solid var(--border);
+  border-radius: 3px; background: var(--paper); color: var(--muted);
+  cursor: pointer; transition: all 0.15s;
+}
+.btn-export:hover:not(:disabled) { border-color: var(--gold); color: var(--ink); background: var(--gold-lt); }
+.btn-export:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-export.searching { border-color: var(--gold); color: var(--gold); }
+
+/* Metrics */
+.metrics { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; margin-bottom: 20px; }
+.metric {
+  background: var(--cream); border: 1px solid var(--border); border-radius: 5px;
+  padding: 12px 14px; animation: fadeUp 0.4s ease both;
+}
+.metric .ml { font-size: 0.63rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.metric .mv { font-family: 'DM Mono', monospace; font-size: 1.2rem; color: var(--ink); font-weight: 500; }
+.metric .ms { font-size: 0.68rem; color: var(--muted); margin-top: 2px; }
+
+/* Tabs */
+.tabs { display: flex; border-bottom: 2px solid var(--border); margin-bottom: 20px; }
+.tab {
+  padding: 9px 18px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.8px;
+  text-transform: uppercase; border: none; background: none; color: var(--muted);
+  cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all 0.15s;
+}
+.tab.active { color: var(--ink); border-bottom-color: var(--gold); }
+.tab:hover:not(.active) { color: var(--ink); }
+
+/* Panel content */
+.panel-title { font-size: 1rem; font-weight: 700; margin-bottom: 4px; }
+.panel-desc { font-size: 0.78rem; color: var(--muted); margin-bottom: 18px; line-height: 1.6; }
+.legend { display: flex; gap: 16px; margin-bottom: 14px; font-size: 0.72rem; color: var(--muted); }
+.ldot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+
+/* Feature chart */
+.feat-chart { display: flex; flex-direction: column; gap: 8px; }
+.feat-row { display: grid; grid-template-columns: 160px 1fr 80px; align-items: center; gap: 10px; animation: fadeUp 0.3s ease both; }
+.feat-name { font-size: 0.76rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar-track { height: 20px; background: var(--cream); border-radius: 3px; position: relative; }
+.bar-center { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--border); }
+.bar-fill { position: absolute; top: 2px; bottom: 2px; border-radius: 2px; transition: width 0.6s ease; min-width: 2px; }
+.bar-fill.pos { background: var(--green); left: 50%; }
+.bar-fill.neg { background: var(--red); right: 50%; }
+.feat-val { font-family: 'DM Mono', monospace; font-size: 0.72rem; text-align: right; }
+.feat-val.pos { color: var(--green); }
+.feat-val.neg { color: var(--red); }
+
+/* Compare table */
+.cmp-table { width: 100%; border-collapse: collapse; }
+.cmp-table th { text-align: left; padding: 7px 8px; font-size: 0.65rem; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); border-bottom: 2px solid var(--border); }
+.cmp-table td { padding: 8px; border-bottom: 1px solid rgba(213,207,196,0.5); font-size: 0.76rem; vertical-align: middle; }
+.agree  { background: var(--green-lt); color: var(--green); font-size: 0.66rem; font-weight: 700; padding: 2px 7px; border-radius: 2px; }
+.differ { background: var(--red-lt);   color: var(--red);   font-size: 0.66rem; font-weight: 700; padding: 2px 7px; border-radius: 2px; }
+
+/* Empty & error */
+.empty { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 380px; color: var(--muted); text-align: center; gap: 10px; }
+.empty-icon { font-size: 3.5rem; opacity: 0.2; }
+.empty-title { font-size: 1.3rem; font-weight: 700; color: var(--ink); opacity: 0.3; }
+.empty-sub { font-size: 0.8rem; max-width: 260px; line-height: 1.6; }
+.error-banner { background: var(--red-lt); border: 1px solid #f0a0a0; border-radius: 4px; padding: 12px 16px; font-size: 0.8rem; color: var(--red); margin-bottom: 16px; line-height: 1.6; }
+
+@keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">LoanSight</div>
+    <div class="tagline">Explainable AI · Loan Approval System</div>
+  </div>
+  <div class="hdr-right">
+    <div class="hdr-status">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Checking…</span>
+    </div>
+    <div class="hdr-badge">LIME + SHAP</div>
+  </div>
+</header>
+
+<div class="layout">
+
+<!-- ── Sidebar ── -->
+<aside class="sidebar">
+  <h2>Application Details</h2>
+
+  <div class="sec-label">Quick Presets</div>
+  <div class="presets">
+    <button class="preset-btn" onclick="loadPreset('strong')">✓ Strong</button>
+    <button class="preset-btn" onclick="loadPreset('weak')">✗ Weak</button>
+    <button class="preset-btn" onclick="loadPreset('borderline')">~ Borderline</button>
+    <button class="preset-btn" onclick="loadPreset('young')">↑ Young Earner</button>
+  </div>
+
+  <div class="sec-label">Financial</div>
+  <div class="field-row">
+    <div class="field"><label>Annual Income ($)</label><input type="number" id="annual_income" value="75000"/></div>
+    <div class="field"><label>Loan Amount ($)</label><input type="number" id="loan_amount" value="20000"/></div>
+  </div>
+  <div class="field-row">
+    <div class="field">
+      <label>Loan Term</label>
+      <select id="loan_term_months">
+        <option value="12">12 months</option>
+        <option value="24">24 months</option>
+        <option value="36" selected>36 months</option>
+        <option value="48">48 months</option>
+        <option value="60">60 months</option>
+      </select>
+    </div>
+    <div class="field"><label>DTI Ratio (%)</label><input type="number" id="debt_to_income" value="28" step="0.1"/></div>
+  </div>
+
+  <div class="sec-label">Credit</div>
+  <div class="field"><label>Credit Score (300–850)</label><input type="number" id="credit_score" value="720" min="300" max="850"/></div>
+  <div class="field-row">
+    <div class="field"><label>Credit Lines</label><input type="number" id="num_credit_lines" value="8"/></div>
+    <div class="field"><label>Derog. Marks</label><input type="number" id="num_derogatory_marks" value="0"/></div>
+  </div>
+
+  <div class="sec-label">Employment</div>
+  <div class="field"><label>Years Employed</label><input type="number" id="employment_years" value="5" step="0.5"/></div>
+
+  <button class="btn-submit" id="submitBtn" onclick="submitApplication()">Analyze Application</button>
+
+  <!-- ── What-If Slider ── -->
+  <div class="sec-label" style="margin-top:22px;">What-If Explorer</div>
+  <div class="wi-box">
+    <div class="wi-title">
+      Credit Score
+      <span id="wiScoreDisplay">720</span>
+    </div>
+    <input
+      type="range" class="wi-slider" id="wiSlider"
+      min="300" max="850" value="720" step="1"
+      oninput="onWiSlider(this.value)"
+    />
+    <div style="display:flex; justify-content:space-between; font-size:0.62rem; color:var(--muted); margin-bottom:10px;">
+      <span>300 Poor</span><span>580 Fair</span><span>700 Good</span><span>850 Exceptional</span>
+    </div>
+    <div class="wi-result" id="wiResult">Drag slider to preview live prediction</div>
+  </div>
+
+</aside>
+
+<!-- ── Main Panel ── -->
+<main class="main" id="mainPanel">
+  <div class="empty">
+    <div class="empty-icon">⚖</div>
+    <div class="empty-title">No Application Yet</div>
+    <div class="empty-sub">Fill in the details and click Analyze Application to see the AI explanation.</div>
+  </div>
+</main>
+
+</div><!-- /.layout -->
+
+<script>
+const API = 'http://localhost:5000';
+let lastData = null;
+let activeTab = 'lime';
+let wiTimer   = null;
+
+const PRESETS = {
+  strong:     { annual_income:120000, loan_amount:25000, loan_term_months:36, credit_score:780, debt_to_income:18, employment_years:12, num_credit_lines:10, num_derogatory_marks:0 },
+  weak:       { annual_income:32000,  loan_amount:28000, loan_term_months:60, credit_score:580, debt_to_income:52, employment_years:1,  num_credit_lines:3,  num_derogatory_marks:3 },
+  borderline: { annual_income:58000,  loan_amount:22000, loan_term_months:48, credit_score:648, debt_to_income:36, employment_years:3,  num_credit_lines:6,  num_derogatory_marks:1 },
+  young:      { annual_income:48000,  loan_amount:12000, loan_term_months:24, credit_score:695, debt_to_income:22, employment_years:2,  num_credit_lines:4,  num_derogatory_marks:0 },
+};
+
+/* ── Presets ── */
+function loadPreset(name) {
+  const p = PRESETS[name];
+  Object.entries(p).forEach(([k, v]) => {
+    const el = document.getElementById(k);
+    if (el) el.value = v;
+  });
+  // Sync the what-if slider to new credit score
+  const slider = document.getElementById('wiSlider');
+  slider.value = p.credit_score;
+  document.getElementById('wiScoreDisplay').textContent = p.credit_score;
+  document.getElementById('wiResult').className = 'wi-result';
+  document.getElementById('wiResult').textContent = 'Drag slider to preview live prediction';
+}
+
+/* ── Form data ── */
+function getFormData() {
+  return {
+    annual_income:        +document.getElementById('annual_income').value,
+    loan_amount:          +document.getElementById('loan_amount').value,
+    loan_term_months:     +document.getElementById('loan_term_months').value,
+    credit_score:         +document.getElementById('credit_score').value,
+    debt_to_income:       +document.getElementById('debt_to_income').value,
+    employment_years:     +document.getElementById('employment_years').value,
+    num_credit_lines:     +document.getElementById('num_credit_lines').value,
+    num_derogatory_marks: +document.getElementById('num_derogatory_marks').value,
+  };
+}
+
+/* ── Health check ── */
+async function checkHealth() {
+  const dot  = document.getElementById('statusDot');
+  const text = document.getElementById('statusText');
+  try {
+    const r = await fetch(API + '/health', { signal: AbortSignal.timeout(3000) });
+    if (r.ok) {
+      dot.className  = 'status-dot online';
+      text.textContent = 'Backend online';
+      return;
+    }
+  } catch(_) {}
+  dot.className  = 'status-dot offline';
+  text.textContent = 'Backend offline';
+}
+checkHealth();
+setInterval(checkHealth, 10000);
+
+/* ── What-If Slider ── */
+function onWiSlider(val) {
+  document.getElementById('wiScoreDisplay').textContent = val;
+  const box = document.getElementById('wiResult');
+  box.className = 'wi-result';
+  box.textContent = 'Analyzing…';
+  clearTimeout(wiTimer);
+  wiTimer = setTimeout(() => runWhatIf(+val), 320);
+}
+
+async function runWhatIf(score) {
+  const box = document.getElementById('wiResult');
+  const form = { ...getFormData(), credit_score: score };
+  try {
+    const res = await fetch(API + '/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(form)
+    });
+    const data = await res.json();
+    const pct  = (data.probability * 100).toFixed(1);
+    const ok   = data.prediction === 1;
+    box.className   = 'wi-result ' + (ok ? 'approved' : 'denied');
+    box.textContent = `Score ${score} → ${ok ? '✓ Approved' : '✗ Denied'} (${pct}%)`;
+  } catch(e) {
+    box.className   = 'wi-result denied';
+    box.textContent = 'Backend offline — cannot preview';
+  }
+}
+
+/* ── Main submit ── */
+async function submitApplication() {
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Analyzing...';
+
+  // Sync slider to current credit score field
+  const cs = document.getElementById('credit_score').value;
+  document.getElementById('wiSlider').value = cs;
+  document.getElementById('wiScoreDisplay').textContent = cs;
+
+  try {
+    const res = await fetch(API + '/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(getFormData())
+    });
+    if (!res.ok) throw new Error('Server error ' + res.status);
+    lastData = await res.json();
+    renderResults(lastData);
+  } catch(e) {
+    renderError(e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Analyze Application';
+  }
+}
+
+/* ── Render results ── */
+function renderResults(data) {
+  const approved = data.prediction === 1;
+  const pct = (data.probability * 100).toFixed(1);
+  const f = getFormData();
+
+  document.getElementById('mainPanel').innerHTML = `
+    <div class="export-row">
+      <button class="btn-export" onclick="exportJSON()">↓ Export JSON</button>
+      <button class="btn-export" onclick="window.print()">⎙ Print</button>
+      <button class="btn-export" id="cfBtn" onclick="runCounterfactual()">⚡ What Would Approve This?</button>
+    </div>
+
+    <div id="cfPanel"></div>
+
+    <div class="verdict ${approved ? 'approved' : 'denied'}">
+      <div class="v-icon">${approved ? '✓' : '✗'}</div>
+      <div>
+        <div class="v-label">${approved ? 'Approved' : 'Denied'}</div>
+        <div class="v-sub">Approval probability: <strong>${pct}%</strong></div>
+      </div>
+      <div class="prob-wrap">
+        <div class="prob-label"><span>Confidence</span><span>${pct}%</span></div>
+        <div class="prob-track"><div class="prob-fill" style="width:${pct}%"></div></div>
+      </div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric" style="animation-delay:0.05s">
+        <div class="ml">Credit Score</div>
+        <div class="mv">${f.credit_score}</div>
+        <div class="ms">${f.credit_score>=750?'Exceptional':f.credit_score>=700?'Good':f.credit_score>=650?'Fair':'Poor'}</div>
+      </div>
+      <div class="metric" style="animation-delay:0.1s">
+        <div class="ml">DTI Ratio</div>
+        <div class="mv">${f.debt_to_income}%</div>
+        <div class="ms">${f.debt_to_income<=20?'Excellent':f.debt_to_income<=35?'Acceptable':'High'}</div>
+      </div>
+      <div class="metric" style="animation-delay:0.15s">
+        <div class="ml">Income / Loan</div>
+        <div class="mv">${(f.annual_income/f.loan_amount).toFixed(1)}x</div>
+        <div class="ms">Income-to-loan ratio</div>
+      </div>
+      <div class="metric" style="animation-delay:0.2s">
+        <div class="ml">Employment</div>
+        <div class="mv">${f.employment_years}y</div>
+        <div class="ms">${f.employment_years>=10?'Established':f.employment_years>=5?'Stable':f.employment_years>=2?'Developing':'New'}</div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab ${activeTab==='lime'?'active':''}"    onclick="switchTab('lime')">LIME</button>
+      <button class="tab ${activeTab==='shap'?'active':''}"    onclick="switchTab('shap')">SHAP</button>
+      <button class="tab ${activeTab==='compare'?'active':''}" onclick="switchTab('compare')">Side-by-Side</button>
+    </div>
+    <div id="tabContent"></div>`;
+
+  renderTab(activeTab, data);
+}
+
+/* ── Counterfactual ── */
+async function runCounterfactual() {
+  const btn = document.getElementById('cfBtn');
+  const panel = document.getElementById('cfPanel');
+  if (!btn || !panel) return;
+
+  btn.disabled = true;
+  btn.className = 'btn-export searching';
+  btn.textContent = '⚡ Searching…';
+
+  const form = getFormData();
+
+  // Already approved
+  if (lastData && lastData.prediction === 1) {
+    panel.innerHTML = `
+      <div class="cf-panel already">
+        <strong>✓ Already Approved</strong>
+        This application is already approved with ${(lastData.probability*100).toFixed(1)}% confidence — no changes needed.
+      </div>`;
+    btn.disabled = false;
+    btn.className = 'btn-export';
+    btn.textContent = '⚡ What Would Approve This?';
+    return;
+  }
+
+  // Binary search for minimum credit score that flips to Approved
+  let lo = form.credit_score + 1, hi = 850, result = null;
+
+  while (lo <= hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    const testForm = { ...form, credit_score: mid };
+    try {
+      const res = await fetch(API + '/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(testForm)
+      });
+      const data = await res.json();
+      if (data.prediction === 1) {
+        result = mid;
+        hi = mid - 1;
+      } else {
+        lo = mid + 1;
+      }
+    } catch(e) {
+      panel.innerHTML = `<div class="cf-panel failure"><strong>Error:</strong> Backend offline during search.</div>`;
+      btn.disabled = false;
+      btn.className = 'btn-export';
+      btn.textContent = '⚡ What Would Approve This?';
+      return;
+    }
+  }
+
+  if (result) {
+    const gap = result - form.credit_score;
+    panel.innerHTML = `
+      <div class="cf-panel success">
+        <strong>⚡ Counterfactual Found</strong>
+        Raising the credit score to <strong>${result}</strong> (currently ${form.credit_score},
+        +${gap} points) would flip this application to <strong>Approved</strong>.
+        All other values remain the same.
+        <div class="cf-steps">
+          <span class="cf-chip">Credit Score: ${form.credit_score} → ${result}</span>
+          <span class="cf-chip">+${gap} points needed</span>
+          <span class="cf-chip">DTI ${form.debt_to_income}% unchanged</span>
+          <span class="cf-chip">Income $${form.annual_income.toLocaleString()} unchanged</span>
+        </div>
+      </div>`;
+  } else {
+    panel.innerHTML = `
+      <div class="cf-panel failure">
+        <strong>No Credit Score Fix Found</strong>
+        Even a perfect credit score of 850 would not approve this application with the current
+        income, DTI, and employment values. Consider reducing the loan amount or DTI ratio.
+      </div>`;
+  }
+
+  btn.disabled = false;
+  btn.className = 'btn-export';
+  btn.textContent = '⚡ What Would Approve This?';
+}
+
+/* ── Tabs ── */
+function switchTab(t) {
+  activeTab = t;
+  document.querySelectorAll('.tab').forEach(b => {
+    b.classList.toggle('active',
+      (t==='lime'    && b.textContent==='LIME')        ||
+      (t==='shap'    && b.textContent==='SHAP')        ||
+      (t==='compare' && b.textContent==='Side-by-Side'));
+  });
+  renderTab(t, lastData);
+}
+
+function renderTab(t, d) {
+  const el = document.getElementById('tabContent');
+  if (!el || !d) return;
+  if (t === 'lime')    el.innerHTML = buildLIME(d.lime);
+  if (t === 'shap')    el.innerHTML = buildSHAP(d.shap, d.base_value, d.probability);
+  if (t === 'compare') el.innerHTML = buildCompare(d);
+}
+
+/* ── LIME tab ── */
+function buildLIME(lime) {
+  const sorted = [...lime].sort((a,b) => Math.abs(b.weight) - Math.abs(a.weight));
+  const maxW = Math.max(...sorted.map(f => Math.abs(f.weight)));
+  const rows = sorted.map((f, i) => {
+    const pct = (Math.abs(f.weight) / maxW * 44).toFixed(1);
+    const pos = f.weight > 0;
+    return `<div class="feat-row" style="animation-delay:${i*35}ms">
+      <div class="feat-name" title="${f.feature}">${f.feature}</div>
+      <div class="bar-track">
+        <div class="bar-center"></div>
+        <div class="bar-fill ${pos?'pos':'neg'}" style="width:${pct}%"></div>
+      </div>
+      <div class="feat-val ${pos?'pos':'neg'}">${pos?'+':''}${f.weight.toFixed(4)}</div>
+    </div>`;
+  }).join('');
+  return `<div class="panel-title">LIME Explanation</div>
+    <div class="panel-desc">LIME creates thousands of variations of this application and fits a local linear model to show which features matter most <em>for this specific decision</em>.</div>
+    <div class="legend">
+      <span><span class="ldot" style="background:var(--green)"></span>Pushes toward Approved</span>
+      <span><span class="ldot" style="background:var(--red)"></span>Pushes toward Denied</span>
+    </div>
+    <div class="feat-chart">${rows}</div>`;
+}
+
+/* ── SHAP tab ── */
+function buildSHAP(shap, base, prob) {
+  const maxV = Math.max(...shap.map(f => Math.abs(f.value)));
+  const rows = shap.map((f, i) => {
+    const pct = (Math.abs(f.value) / maxV * 44).toFixed(1);
+    const pos = f.value > 0;
+    return `<div class="feat-row" style="animation-delay:${i*35}ms">
+      <div class="feat-name">${f.display}</div>
+      <div class="bar-track">
+        <div class="bar-center"></div>
+        <div class="bar-fill ${pos?'pos':'neg'}" style="width:${pct}%"></div>
+      </div>
+      <div class="feat-val ${pos?'pos':'neg'}">${pos?'+':''}${f.value.toFixed(4)}</div>
+    </div>`;
+  }).join('');
+  return `<div class="panel-title">SHAP Explanation</div>
+    <div class="panel-desc">SHAP uses game theory to assign each feature its <em>fair share</em> of the prediction. Values sum from base rate <strong>${base.toFixed(3)}</strong> to final output <strong>${prob.toFixed(3)}</strong>.</div>
+    <div class="legend">
+      <span><span class="ldot" style="background:var(--green)"></span>Positive contribution</span>
+      <span><span class="ldot" style="background:var(--red)"></span>Negative contribution</span>
+    </div>
+    <div class="feat-chart">${rows}</div>`;
+}
+
+/* ── Side-by-Side tab ── */
+function buildCompare(data) {
+  const limeMap = {};
+  data.lime.forEach(f => {
+    for (const fn of ['annual_income','loan_amount','loan_term_months','credit_score','debt_to_income','employment_years','num_credit_lines','num_derogatory_marks']) {
+      if (f.feature.includes(fn)) { limeMap[fn] = f.weight; break; }
+    }
+  });
+  const maxS = Math.max(...data.shap.map(x => Math.abs(x.value)));
+  const maxL = Math.max(...data.lime.map(x => Math.abs(x.weight)));
+  const agreements = data.shap.filter(sf => (sf.value > 0) === ((limeMap[sf.feature] ?? 0) > 0)).length;
+
+  const rows = data.shap.map(sf => {
+    const lw   = limeMap[sf.feature] ?? 0;
+    const sp   = (Math.abs(sf.value)/maxS*38).toFixed(1);
+    const lp   = (Math.abs(lw)/maxL*38).toFixed(1);
+    const sPos = sf.value > 0, lPos = lw > 0;
+    const agree = sPos === lPos;
+    const miniBar = (pct, pos, val) =>
+      `<div style="display:flex;align-items:center;gap:5px">
+        <div style="width:80px;height:11px;background:var(--cream);border-radius:2px;position:relative;overflow:hidden">
+          <div style="position:absolute;top:1px;bottom:1px;${pos?'left:50%':'right:50%'};width:${pct}%;background:${pos?'var(--green)':'var(--red)'};border-radius:1px;min-width:2px"></div>
+          <div style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--border)"></div>
+        </div>
+        <span style="font-family:monospace;font-size:0.68rem;color:${pos?'var(--green)':'var(--red)'}">${pos?'+':''}${val.toFixed(3)}</span>
+      </div>`;
+    return `<tr>
+      <td style="font-size:.76rem;font-weight:500">${sf.display}</td>
+      <td>${miniBar(sp, sPos, sf.value)}</td>
+      <td>${miniBar(lp, lPos, lw)}</td>
+      <td><span class="${agree?'agree':'differ'}">${agree?'Agree':'Differ'}</span></td>
+    </tr>`;
+  }).join('');
+
+  return `<div class="panel-title">LIME vs SHAP — Side-by-Side</div>
+    <div class="panel-desc">Where both methods <strong>agree</strong>, confidence in that feature's influence is high. Where they <strong>differ</strong>, the effect is more ambiguous. <strong>${agreements}/8</strong> features agree.</div>
+    <table class="cmp-table">
+      <thead><tr><th>Feature</th><th>SHAP</th><th>LIME</th><th>Consensus</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+/* ── Error state ── */
+function renderError(msg) {
+  document.getElementById('mainPanel').innerHTML = `
+    <div class="error-banner">⚠ Cannot reach backend: <strong>${msg}</strong><br>
+    Make sure <code>python backend.py</code> is running on port 5000.</div>
+    <div class="empty">
+      <div class="empty-icon">⚙</div>
+      <div class="empty-title">Backend offline</div>
+      <div class="empty-sub">Start the backend first, then try again.</div>
+    </div>`;
+}
+
+/* ── Export JSON ── */
+function exportJSON() {
+  if (!lastData) return;
+  const blob = new Blob(
+    [JSON.stringify({ input: getFormData(), result: lastData }, null, 2)],
+    { type: 'application/json' }
+  );
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `loansight_${Date.now()}.json`;
+  a.click();
+}
+</script>
+</body>
+</html>
